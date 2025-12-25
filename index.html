@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Train Track Runner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(to bottom, #1a237e, #283593);
+            color: white;
+            overflow: hidden;
+            padding: 20px;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 800px;
+        }
+        
+        h1 {
+            margin-bottom: 10px;
+            color: #ffcc00;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            font-size: 2.5rem;
+        }
+        
+        .subtitle {
+            margin-bottom: 20px;
+            color: #bbdefb;
+            text-align: center;
+        }
+        
+        #gameCanvas {
+            background-color: #0d47a1;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            display: block;
+            width: 100%;
+            max-width: 800px;
+            height: 400px;
+        }
+        
+        .score-container {
+            margin: 15px 0;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #ffcc00;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .controls {
+            margin: 15px 0;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            font-size: 1rem;
+            color: #bbdefb;
+            text-align: center;
+        }
+        
+        .control-item {
+            background: rgba(30, 136, 229, 0.3);
+            padding: 8px 15px;
+            border-radius: 20px;
+            border: 1px solid #64b5f6;
+        }
+        
+        button {
+            background: linear-gradient(to bottom, #ff9800, #f57c00);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        
+        button:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            display: none;
+            z-index: 10;
+            width: 80%;
+            max-width: 400px;
+        }
+        
+        #gameOver h2 {
+            color: #ff5252;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        #finalScore {
+            font-size: 2rem;
+            color: #ffcc00;
+            margin: 20px 0;
+        }
+        
+        .instructions {
+            max-width: 600px;
+            margin-top: 20px;
+            background: rgba(30, 136, 229, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #64b5f6;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+        
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            #gameCanvas {
+                height: 300px;
+            }
+            
+            .score-container {
+                font-size: 1.5rem;
+            }
+            
+            .controls {
+                font-size: 0.9rem;
+            }
+            
+            button {
+                padding: 10px 25px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Train Track Runner</h1>
+        <p class="subtitle">Jump over trains and collect coins!</p>
+        
+        <div class="score-container">
+            Score: <span id="score">0</span>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="400">
+            Your browser does not support HTML5 Canvas. Please try a modern browser.
+        </canvas>
+        
+        <div class="controls">
+            <div class="control-item">SPACEBAR or TAP to JUMP</div>
+            <div class="control-item">Avoid the trains</div>
+            <div class="control-item">Collect coins for points</div>
+        </div>
+        
+        <button id="restartButton" onclick="restartGame()">Start Game</button>
+        
+        <div class="instructions">
+            <p><strong>How to play:</strong> The character runs automatically. Press SPACEBAR or tap/click to jump over incoming trains and collect coins. The game gets faster as your score increases!</p>
+        </div>
+    </div>
+    
+    <div id="gameOver">
+        <h2>Game Over</h2>
+        <p>You were hit by a train!</p>
+        <div id="finalScore">Score: 0</div>
+        <button onclick="restartGame()">Play Again</button>
+    </div>
+
+    <script>
+        // Game variables
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const gameOverElement = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+        const restartButton = document.getElementById('restartButton');
+        
+        // Game state
+        let gameRunning = false;
+        let score = 0;
+        let gameSpeed = 5;
+        let spawnRate = 100; // frames between spawns
+        let frameCount = 0;
+        let difficultyLevel = 1;
+        
+        // Player properties
+        const player = {
+            x: 100,
+            y: 0,
+            width: 30,
+            height: 50,
+            color: '#4CAF50',
+            velocityY: 0,
+            gravity: 0.8,
+            jumpPower: -15,
+            isJumping: false,
+            groundY: canvas.height - 100 // Ground level (on tracks)
+        };
+        
+        // Initialize player position
+        player.y = player.groundY - player.height;
+        
+        // Arrays for game objects
+        let trains = [];
+        let coins = [];
+        
+        // Track properties (for visual effect)
+        const tracks = {
+            x: 0,
+            width: canvas.width,
+            height: 20,
+            color: '#333',
+            ties: []
+        };
+        
+        // Initialize track ties
+        for (let i = 0; i < 20; i++) {
+            tracks.ties.push({
+                x: i * 50,
+                width: 40,
+                height: 10,
+                color: '#795548'
+            });
+        }
+        
+        // Draw player
+        function drawPlayer() {
+            // Draw player body
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // Draw player face
+            ctx.fillStyle = '#000';
+            ctx.fillRect(player.x + 20, player.y + 10, 5, 5); // Eye
+            ctx.fillRect(player.x + 5, player.y + 30, 20, 5); // Mouth
+        }
+        
+        // Draw tracks
+        function drawTracks() {
+            // Draw railway bed
+            ctx.fillStyle = tracks.color;
+            ctx.fillRect(tracks.x, player.groundY + player.height, tracks.width, tracks.height);
+            
+            // Draw track ties
+            tracks.ties.forEach(tie => {
+                ctx.fillStyle = tie.color;
+                ctx.fillRect(tie.x, player.groundY + player.height + 5, tie.width, tie.height);
+                
+                // Update tie position for animation
+                tie.x -= gameSpeed;
+                if (tie.x < -tie.width) {
+                    tie.x = canvas.width;
+                }
+            });
+            
+            // Draw rails
+            ctx.fillStyle = '#777';
+            ctx.fillRect(tracks.x, player.groundY + player.height + 3, tracks.width, 3);
+            ctx.fillRect(tracks.x, player.groundY + player.height + tracks.height - 6, tracks.width, 3);
+        }
+        
+        // Draw trains
+        function drawTrains() {
+            trains.forEach(train => {
+                // Draw train body
+                ctx.fillStyle = train.color;
+                ctx.fillRect(train.x, train.y, train.width, train.height);
+                
+                // Draw train windows
+                ctx.fillStyle = '#81D4FA';
+                for (let i = 0; i < 4; i++) {
+                    ctx.fillRect(train.x + 10 + i * 25, train.y + 10, 15, 15);
+                }
+                
+                // Draw train wheels
+                ctx.fillStyle = '#212121';
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.arc(train.x + 15 + i * 30, train.y + train.height, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Update train position
+                train.x -= gameSpeed + difficultyLevel;
+            });
+            
+            // Remove trains that have moved off screen
+            trains = trains.filter(train => train.x + train.width > 0);
+        }
+        
+        // Draw coins
+        function drawCoins() {
+            coins.forEach(coin => {
+                // Draw coin
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.arc(coin.x + coin.radius, coin.y + coin.radius, coin.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw coin details
+                ctx.fillStyle = '#FFC400';
+                ctx.beginPath();
+                ctx.arc(coin.x + coin.radius, coin.y + coin.radius, coin.radius * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Update coin position
+                coin.x -= gameSpeed;
+            });
+            
+            // Remove coins that have moved off screen
+            coins = coins.filter(coin => coin.x + coin.radius * 2 > 0);
+        }
+        
+        // Spawn trains randomly
+        function spawnTrain() {
+            const trainTypes = [
+                { color: '#D32F2F', height: 60 }, // Red train
+                { color: '#1976D2', height: 70 }, // Blue train
+                { color: '#388E3C', height: 50 }  // Green train
+            ];
+            
+            const type = trainTypes[Math.floor(Math.random() * trainTypes.length)];
+            
+            trains.push({
+                x: canvas.width,
+                y: player.groundY + player.height - type.height + 10,
+                width: 120,
+                height: type.height,
+                color: type.color
+            });
+        }
+        
+        // Spawn coins randomly
+        function spawnCoin() {
+            coins.push({
+                x: canvas.width,
+                y: player.groundY - 30,
+                radius: 12
+            });
+        }
+        
+        // Update player position and apply gravity
+        function updatePlayer() {
+            // Apply gravity
+            player.velocityY += player.gravity;
+            player.y += player.velocityY;
+            
+            // Keep player on the ground
+            if (player.y > player.groundY - player.height) {
+                player.y = player.groundY - player.height;
+                player.isJumping = false;
+                player.velocityY = 0;
+            }
+        }
+        
+        // Jump function
+        function jump() {
+            if (!player.isJumping && gameRunning) {
+                player.velocityY = player.jumpPower;
+                player.isJumping = true;
+            }
+        }
+        
+        // Check collisions
+        function checkCollisions() {
+            // Check train collisions
+            for (let train of trains) {
+                if (player.x < train.x + train.width &&
+                    player.x + player.width > train.x &&
+                    player.y < train.y + train.height &&
+                    player.y + player.height > train.y) {
+                    gameOver();
+                    return;
+                }
+            }
+            
+            // Check coin collisions
+            for (let i = coins.length - 1; i >= 0; i--) {
+                let coin = coins[i];
+                let distance = Math.sqrt(
+                    Math.pow(player.x + player.width/2 - (coin.x + coin.radius), 2) +
+                    Math.pow(player.y + player.height/2 - (coin.y + coin.radius), 2)
+                );
+                
+                if (distance < player.width/2 + coin.radius) {
+                    // Collect coin
+                    coins.splice(i, 1);
+                    score += 10;
+                    scoreElement.textContent = score;
+                    
+                    // Increase difficulty every 100 points
+                    if (score > 0 && score % 100 === 0) {
+                        difficultyLevel = Math.min(difficultyLevel + 0.5, 10);
+                        spawnRate = Math.max(spawnRate - 10, 40);
+                    }
+                }
+            }
+        }
+        
+        // Game over function
+        function gameOver() {
+            gameRunning = false;
+            finalScoreElement.textContent = `Score: ${score}`;
+            gameOverElement.style.display = 'block';
+        }
+        
+        // Restart game function
+        function restartGame() {
+            // Reset game state
+            gameRunning = true;
+            score = 0;
+            gameSpeed = 5;
+            spawnRate = 100;
+            frameCount = 0;
+            difficultyLevel = 1;
+            
+            // Reset player
+            player.y = player.groundY - player.height;
+            player.velocityY = 0;
+            player.isJumping = false;
+            
+            // Clear objects
+            trains = [];
+            coins = [];
+            
+            // Update UI
+            scoreElement.textContent = score;
+            gameOverElement.style.display = 'none';
+            restartButton.textContent = "Restart Game";
+        }
+        
+        // Game loop
+        function gameLoop() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw sky
+            ctx.fillStyle = '#0D47A1';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw ground
+            ctx.fillStyle = '#558B2F';
+            ctx.fillRect(0, player.groundY + player.height + tracks.height, canvas.width, canvas.height);
+            
+            if (gameRunning) {
+                // Update and draw game elements
+                updatePlayer();
+                drawTracks();
+                drawTrains();
+                drawCoins();
+                drawPlayer();
+                
+                // Check for collisions
+                checkCollisions();
+                
+                // Spawn objects at intervals
+                frameCount++;
+                if (frameCount % spawnRate === 0) {
+                    spawnTrain();
+                }
+                
+                if (frameCount % (spawnRate * 0.7) === 0) {
+                    spawnCoin();
+                }
+                
+                // Increase game speed gradually
+                if (frameCount % 600 === 0) {
+                    gameSpeed = Math.min(gameSpeed + 0.5, 15);
+                }
+            } else {
+                // Draw static screen when game is not running
+                drawTracks();
+                drawPlayer();
+                
+                // Show start message
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#FFD700';
+                ctx.font = 'bold 36px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('TRAIN TRACK RUNNER', canvas.width/2, canvas.height/2 - 40);
+                
+                ctx.fillStyle = 'white';
+                ctx.font = '24px Arial';
+                ctx.fillText('Press SPACEBAR or TAP to JUMP', canvas.width/2, canvas.height/2 + 20);
+                ctx.fillText('Click START GAME to begin', canvas.width/2, canvas.height/2 + 60);
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Event listeners for controls
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                jump();
+                e.preventDefault(); // Prevent spacebar from scrolling page
+            }
+        });
+        
+        canvas.addEventListener('click', () => {
+            jump();
+        });
+        
+        canvas.addEventListener('touchstart', (e) => {
+            jump();
+            e.preventDefault(); // Prevent touch from scrolling
+        });
+        
+        // Handle window resize
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const containerWidth = container.clientWidth;
+            
+            // Maintain aspect ratio (2:1)
+            canvas.width = containerWidth;
+            canvas.height = Math.min(400, containerWidth / 2);
+            
+            // Update ground position
+            player.groundY = canvas.height - 100;
+            player.y = player.groundY - player.height;
+            
+            // Adjust track ties for new width
+            tracks.ties = [];
+            for (let i = 0; i < Math.ceil(canvas.width / 50) + 2; i++) {
+                tracks.ties.push({
+                    x: i * 50,
+                    width: 40,
+                    height: 10,
+                    color: '#795548'
+                });
+            }
+        }
+        
+        // Initialize game
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            gameLoop();
+        });
+        
+        window.addEventListener('resize', resizeCanvas);
+    </script>
+</body>
+</html>
